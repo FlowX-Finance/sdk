@@ -2,7 +2,7 @@ import invariant from 'tiny-invariant';
 import { BigintIsh, Coin, ZERO } from '../../core';
 import { CommissionType, BPS } from '../constants';
 import { isValidSuiAddress } from '@mysten/sui/utils';
-import { BN } from 'bn.js';
+import BN from 'bn.js';
 
 export class Commission {
   public readonly partner!: string;

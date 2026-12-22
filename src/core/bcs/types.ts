@@ -1,9 +1,9 @@
 import { bcs } from '@mysten/sui/bcs';
-import { fromHEX, toHEX } from '@mysten/sui/utils';
+import { fromHex, toHex } from '@mysten/sui/utils';
 
 export const UID = bcs.fixedArray(32, bcs.u8()).transform({
-  input: (id: string) => fromHEX(id),
-  output: (id) => toHEX(Uint8Array.from(id)),
+  input: (id: string) => fromHex(id),
+  output: (id) => toHex(Uint8Array.from(id)),
 });
 
 export const CoinBcs = bcs.struct('Coin', {

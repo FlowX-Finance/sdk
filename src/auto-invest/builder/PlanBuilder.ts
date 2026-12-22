@@ -4,7 +4,7 @@ import { Plan, PlanInfo, PlanStatus, SubscriptionCycle } from '../plan';
 import { calculateSubscriptionInterval } from '../utils';
 import invariant from 'tiny-invariant';
 import { isValidSuiAddress, parseStructTag } from '@mysten/sui/utils';
-import { isNil } from 'lodash';
+import { isNil } from '../../core/utils/internal';
 
 export class PlanBuilder {
   public readonly info: Partial<PlanInfo> = {};

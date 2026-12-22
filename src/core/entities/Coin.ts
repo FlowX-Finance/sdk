@@ -7,8 +7,9 @@ import {
 import { isSortedSymbols } from '../utils/compareCoins';
 import { BigintIsh, ZERO } from '../constants';
 import { Transaction } from '@mysten/sui/transactions';
-import { CoinStruct, SuiClient } from '@mysten/sui/client';
-import { BN } from 'bn.js';
+import BN from 'bn.js';
+import { SuiGrpcClient } from '@mysten/sui/grpc';
+import { SuiClientAdapter } from './SuiClientAdapter';
 
 export class Coin {
   public readonly coinType!: string;
@@ -80,21 +81,21 @@ export class Coin {
 
   public async fetchAllOwnedCoins(params: {
     owner: string;
-    client: SuiClient;
+    client: SuiGrpcClient;
   }) {
-    const coins: CoinStruct[] = [];
-    let cursor,
+    const coins: any[] = [];
+    let cursor: string | undefined,
       hasNextPage = false;
-
+    const adapter = new SuiClientAdapter(params.client);
     do {
-      const resp = await params.client.getCoins({
+      const resp = await adapter.getCoins({
         owner: params.owner,
         coinType: this.coinType,
         cursor,
       });
 
       coins.push(...resp.data);
-      cursor = resp.nextCursor;
+      cursor = resp.nextCursor ?? undefined;
       hasNextPage = resp.hasNextPage;
     } while (hasNextPage);
 
@@ -108,7 +109,7 @@ export class Coin {
     owner: string;
     amount: BigintIsh;
     tx: Transaction;
-    client: SuiClient;
+    client: SuiGrpcClient;
     isDevInspect?: boolean;
   }) {
     const { owner, amount, tx, client, isDevInspect } = params;

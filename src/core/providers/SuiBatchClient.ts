@@ -1,37 +1,37 @@
-import {
-  GetObjectParams,
-  MultiGetObjectsParams,
-  SuiClient,
-  SuiClientOptions,
-  SuiObjectResponse,
-} from '@mysten/sui/client';
+import { SuiGrpcClient } from '@mysten/sui/grpc';
+import type { SuiClientTypes } from '@mysten/sui/client';
 import { normalizeSuiObjectId } from '@mysten/sui/utils';
-import { chunk } from 'lodash';
-import pLimit from 'p-limit';
+import { chunk } from '../utils/internal';
+import { pLimit } from '../utils/internal';
 import { DEFAULT_CONCURRENCY, MAX_OBJECTS_PER_QUERY } from '../constants';
 
 const limit = pLimit(DEFAULT_CONCURRENCY);
 type SuiBatchClientOptions = {
   scheduleTimeMs: number;
+  network: 'mainnet' | 'testnet' | 'devnet' | 'localnet';
+  baseUrl: string;
 };
 
-export class SuiBatchClient extends SuiClient {
+export class SuiBatchClient extends SuiGrpcClient {
   #queue: Array<{
     request: string;
     resolve:
-      | ((value: SuiObjectResponse | PromiseLike<SuiObjectResponse>) => void)
+      | ((value: any) => void)
       | null;
     reject: ((reason?: any) => void) | null;
   }> | null = [];
-  #pendingAggregator: NodeJS.Timer | null;
+  #pendingAggregator: ReturnType<typeof setTimeout> | null = null;
   scheduleTimeMs: number;
 
-  constructor(options: SuiBatchClientOptions & SuiClientOptions) {
-    super(options);
+  constructor(options: SuiBatchClientOptions) {
+    super({
+      network: options.network,
+      baseUrl: options.baseUrl
+    });
     this.scheduleTimeMs = options.scheduleTimeMs;
   }
 
-  override async getObject(input: GetObjectParams): Promise<SuiObjectResponse> {
+  override async getObject<Include extends SuiClientTypes.ObjectInclude>(input: SuiClientTypes.GetObjectOptions<Include>): Promise<SuiClientTypes.GetObjectResponse<Include>> {
     if (this.#queue == null) {
       this.#queue = [];
     }
@@ -39,15 +39,15 @@ export class SuiBatchClient extends SuiClient {
     const inflightRequest: {
       request: string;
       resolve:
-        | ((value: SuiObjectResponse | PromiseLike<SuiObjectResponse>) => void)
+        | ((value: any) => void)
         | null;
       reject: ((reason?: any) => void) | null;
     } = {
-      request: normalizeSuiObjectId(input.id),
+      request: normalizeSuiObjectId(input.objectId),
       resolve: null,
       reject: null,
     };
-    const promise = new Promise<SuiObjectResponse>((resolve, reject) => {
+    const promise = new Promise<any>((resolve, reject) => {
       inflightRequest.resolve = resolve;
       inflightRequest.reject = reject;
     });
@@ -58,7 +58,7 @@ export class SuiBatchClient extends SuiClient {
       this.#pendingAggregator = setTimeout(async () => {
         // Get the current batch and clear it, so new requests
         // go into the next batch
-        const batches = chunk(this.#queue?.slice(), MAX_OBJECTS_PER_QUERY);
+        const batches = chunk(this.#queue?.slice() ?? [], MAX_OBJECTS_PER_QUERY);
         this.#queue = null;
         this.#pendingAggregator = null;
 
@@ -76,25 +76,22 @@ export class SuiBatchClient extends SuiClient {
                 }
               });
 
-              const results: SuiObjectResponse[] = await this.call(
-                'sui_multiGetObjects',
-                [
-                  [...uniqueRequests],
-                  {
-                    showContent: true,
-                    showDisplay: true,
-                    showOwner: true,
-                    showType: true,
-                  },
-                ]
-              );
+              const { objects } = await this.core.getObjects({
+                objectIds:  [...uniqueRequests],
+                include: {
+                  json: true,
+                }
+              });
 
               // For each result, feed it to the correct Promise, depending
               // on whether it was a success or error
               batch.forEach((inflight) => {
-                inflight.resolve?.(
-                  results[mappingRequestToResult[inflight.request]]
-                );
+                const result = objects[mappingRequestToResult[inflight.request]];
+                if (result instanceof Error) {
+                  inflight.reject?.(result);
+                } else {
+                  inflight.resolve?.({ object: result });
+                }
               });
             })
           )

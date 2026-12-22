@@ -31,3 +31,4 @@ export * from './IpxTideSwap';
 export * from './TradeportSwap';
 export * from './DipCoinDexSwap';
 export * from './CetusDlmmSwap';
+export * from './MagmaPropSwap';

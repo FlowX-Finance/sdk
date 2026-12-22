@@ -1,7 +1,8 @@
-import { BN } from 'bn.js';
+import BN from 'bn.js';
 import { isValidSuiAddress } from '@mysten/sui/utils';
 
 import { BigintIsh, Coin, NETWORK, ZERO, sumBn } from '../../core';
+import { resolveDeadline } from '../../core/utils/getDeadlineTimeMs';
 import { Commission } from '../entities/Commission';
 import { Route } from '../entities/Route';
 import invariant from 'tiny-invariant';
@@ -15,7 +16,7 @@ export class TradeBuilder<CInput extends Coin, COutput extends Coin> {
   private _amountIn!: BigintIsh;
   private _amountOut!: BigintIsh;
   private _slippage!: number;
-  private _deadline!: number;
+  private _deadline: number | undefined;
   private _routes!: Route<CInput, COutput>[];
   private _commission: Commission | undefined;
 
@@ -43,7 +44,6 @@ export class TradeBuilder<CInput extends Coin, COutput extends Coin> {
     this._amountIn = sumBn(routes.map((route) => new BN(route.amountIn)));
     this._amountOut = sumBn(routes.map((route) => new BN(route.amountOut)));
     this._slippage = 0;
-    this._deadline = Number.MAX_SAFE_INTEGER;
   }
 
   public sender(sender: string): TradeBuilder<CInput, COutput> {
@@ -74,6 +74,10 @@ export class TradeBuilder<CInput extends Coin, COutput extends Coin> {
     return this;
   }
 
+  /**
+   * Deadline as a ms timestamp. Defaults to now + 20 minutes at `build()` time.
+   * Must be in the future and at most one year ahead.
+   */
   public deadline(deadline: number): TradeBuilder<CInput, COutput> {
     this._deadline = deadline;
     return this;
@@ -118,10 +122,12 @@ export class TradeBuilder<CInput extends Coin, COutput extends Coin> {
     return new Trade({
       network: this._network,
       sender: this._sender,
+      // 2.x dropped the recipient here, so `.recipient()` was a no-op.
+      recipient: this._recipient,
       amountIn: amountIn,
       amountOut: this._amountOut,
       slippage: this._slippage,
-      deadline: this._deadline,
+      deadline: resolveDeadline(this._deadline),
       routes: this._routes,
       commission: this._commission,
     });

@@ -1,6 +1,6 @@
 import { Transaction, TransactionResult } from '@mysten/sui/transactions';
 import invariant from 'tiny-invariant';
-import { isNil } from 'lodash';
+import { isNil } from '../../../core/utils/internal';
 
 import { Coin, Percent } from '../../../core';
 import { Swap, SwapConstructorOptions } from '../Swap';

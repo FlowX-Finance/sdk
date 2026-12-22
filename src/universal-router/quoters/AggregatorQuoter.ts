@@ -2,7 +2,7 @@ import { normalizeStructTag, normalizeSuiObjectId } from '@mysten/sui/utils';
 import invariant from 'tiny-invariant';
 
 import BigNumber from 'bignumber.js';
-import { BN } from 'bn.js';
+import BN from 'bn.js';
 import { ClmmTickMath } from '../../clmm/utils';
 import {
   Coin,
@@ -15,7 +15,13 @@ import {
   minBn,
   removeEmptyFields,
 } from '../../core';
-import { BPS, CONFIGS, CommissionType, Protocol } from '../constants';
+import {
+  BPS,
+  CONFIGS,
+  CommissionType,
+  DEFAULT_EXCLUDED_SOURCES,
+  Protocol,
+} from '../constants';
 import { Route } from '../entities';
 import {
   AftermathLsdSwap,
@@ -66,6 +72,7 @@ import { FerraDlmmSwap } from '../entities/protocols/FerraDlmmSwap';
 import { MagmaAlmmSwap } from '../entities/protocols/MagmaAlmmSwap';
 import { SuiRewardsMeSwap } from '../entities/protocols/SuiRewardsMeSwap';
 import { BoltSwap } from '../entities/protocols/BoltSwap';
+import { MagmaPropSwap } from '../entities/protocols/MagmaPropSwap';
 
 interface AggregatorQuoterResponse {
   code: number;
@@ -178,6 +185,13 @@ export class AggregatorQuoter
     public readonly network: NETWORK,
     public readonly apiKey?: string
   ) {}
+
+  /** Append `apiKey` only when one is configured (2.x sent `apiKey=undefined`). */
+  private withApiKey(url: string): string {
+    if (!this.apiKey) return url;
+    const sep = url.includes('?') ? '&' : '?';
+    return `${url}${sep}${new URLSearchParams({ apiKey: this.apiKey })}`;
+  }
 
   private buildPath(path: Path, protocolConfig: any) {
     switch (path.source) {
@@ -855,6 +869,18 @@ export class AggregatorQuoter
           protocolConfig,
         });
       }
+      case Protocol.MAGMA_PROP_AMM: {
+        return new MagmaPropSwap({
+          network: this.network,
+          pool: new ObjectId(path.poolId),
+          input: new Coin(path.tokenIn),
+          output: new Coin(path.tokenOut),
+          amountIn: path.amountIn.toString(),
+          amountOut: path.amountOut.toString(),
+          xForY: path.extra.swapXToY,
+          protocolConfig,
+        });
+      }
       default:
         throw new Error(`${path.source} protocol not supported yet`);
     }
@@ -898,7 +924,7 @@ export class AggregatorQuoter
     const coinIn = new Coin(params.tokenIn);
     const coinOut = new Token(params.tokenOut);
     const sources = params.includeSources || Object.values(Protocol);
-    const excludeSources = params.excludeSources ?? [Protocol.FLOWX_PMM];
+    const excludeSources = params.excludeSources ?? DEFAULT_EXCLUDED_SOURCES;
     const queryParams: any = {
       apiKey: this.apiKey,
       tokenIn: coinIn.coinType,
@@ -973,7 +999,7 @@ export class AggregatorQuoter
     };
 
     const resp = await fetch(
-      `${CONFIGS[this.network].quoter.batchQuoteURI}?apiKey=${this.apiKey}`,
+      this.withApiKey(CONFIGS[this.network].quoter.batchQuoteURI),
       {
         method: 'POST',
         signal: AbortSignal.timeout(
@@ -1071,7 +1097,7 @@ export class AggregatorQuoter
     });
 
     const resp = await fetch(
-      `${CONFIGS[this.network].quoter.multipleQuotesURI}`,
+      this.withApiKey(CONFIGS[this.network].quoter.multipleQuotesURI),
       {
         method: 'POST',
         signal:

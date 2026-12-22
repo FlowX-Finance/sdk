@@ -1,8 +1,7 @@
-import { isNil } from 'lodash';
+import { isNil } from '../core/utils/internal';
 import invariant from 'tiny-invariant';
 
 import { Transaction } from '@mysten/sui/transactions';
-import { getFullnodeUrl, SuiClient } from '@mysten/sui/client';
 import { normalizeStructTag } from '@mysten/sui/utils';
 
 import {
@@ -14,10 +13,15 @@ import {
   PromiseAll,
 } from '../core';
 import { CONFIGS } from './constants';
+import { SuiGrpcClient } from '@mysten/sui/grpc';
+import { getFullnodeUrl } from '../core/constants';
+import { SuiClientAdapter } from '../core/entities/SuiClientAdapter';
+import { bcs } from '@mysten/sui/bcs';
+import { TypeNameBCS } from '../limit-order';
 
 interface PartnerManagerConstructorArgs {
   network: NETWORK;
-  client?: SuiClient;
+  client?: SuiGrpcClient;
 }
 
 interface GetCommissionAmountsOptions {
@@ -31,30 +35,31 @@ interface WithdrawnCommissionsOptions extends GetCommissionAmountsOptions {
 
 export class PartnerManager {
   private readonly network: NETWORK;
-  private readonly client: SuiClient;
+  private readonly client: SuiGrpcClient;
 
-  private partnersParentId: string;
+  private partnersParentId!: string;
   private mappingPartnerBalancesParentId: Record<string, string> = {};
 
   constructor({ network, client }: PartnerManagerConstructorArgs) {
     this.network = network;
     this.client =
       client ??
-      new SuiClient({
-        url: getFullnodeUrl(network),
+      new SuiGrpcClient({
+        baseUrl: getFullnodeUrl(network),
+        network
       });
+  }
+
+  get adapter() {
+    return new SuiClientAdapter(this.client);
   }
 
   async getPartnersBalanceParentId(address: string) {
     if (!this.partnersParentId) {
       const partnerRegistryObjectId =
         CONFIGS[this.network].partnerRegistryObjectId;
-      const partnerRegistryObject: any = await this.client.getObject({
+      const partnerRegistryObject: any = await this.adapter.getObject({
         id: partnerRegistryObjectId,
-        options: {
-          showType: true,
-          showContent: true,
-        },
       });
 
       invariant(
@@ -63,21 +68,21 @@ export class PartnerManager {
       );
 
       this.partnersParentId =
-        partnerRegistryObject.data.content.fields.partners.fields.id.id;
+        partnerRegistryObject.data.content.partners.id;
     }
 
     if (!this.mappingPartnerBalancesParentId[address]) {
-      const df: any = await this.client.getDynamicFieldObject({
+      const df: any = await this.adapter.getDynamicFieldObject({
         parentId: this.partnersParentId,
         name: {
           type: 'address',
-          value: address,
+          value: bcs.Address.serialize(address).toBytes(),
         },
       });
 
       if (!df.error) {
         this.mappingPartnerBalancesParentId[address] =
-          df.data.content.fields.value.fields.balances.fields.id.id;
+          df.data.content.value.balances.id;
       }
     }
 
@@ -102,41 +107,38 @@ export class PartnerManager {
       );
       const dfObjectIds = dfs.map((df) => df.objectId);
       const dfObjects: any[] = await multiGetObjects(this.client, dfObjectIds, {
-        showType: true,
         showContent: true,
       });
 
       return dfObjects
-        .filter((df) => df.content.fields.value != '0')
+        .filter((df) => df.content.value != '0')
         .map((df) =>
           CoinAmount.fromRawAmount(
-            new Coin(normalizeStructTag(df.content.fields.name.fields.name)),
-            df.content.fields.value
+            new Coin(normalizeStructTag(df.content.name)),
+            df.content.value
           )
         );
     } else {
       const dfObjects: any[] = await PromiseAll(
         coins.map((coin) =>
-          this.client.getDynamicFieldObject({
+          this.adapter.getDynamicFieldObject({
             parentId: partnerBalancesParentId,
             name: {
               type: '0x1::type_name::TypeName',
-              value: {
-                name: coin.coinType.replace('0x', ''),
-              },
+              value: TypeNameBCS.serialize({ name: coin.coinType.replace('0x', '')}).toBytes(),
             },
           })
         )
       );
 
       return dfObjects
-        .filter((df) => df.data.content.fields.value != '0')
+        .filter((df) => df.data.content.value != '0')
         .map((df) =>
           CoinAmount.fromRawAmount(
             new Coin(
-              normalizeStructTag(df.data.content.fields.name.fields.name)
+              normalizeStructTag(df.data.content.name)
             ),
-            df.data.content.fields.value
+            df.data.content.value
           )
         );
     }

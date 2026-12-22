@@ -1,4 +1,4 @@
-import pLimit from 'p-limit';
+import { pLimit } from './internal';
 
 interface PromiseResolvedResult<T> {
   status: 'resolved';

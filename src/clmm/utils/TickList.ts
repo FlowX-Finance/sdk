@@ -1,7 +1,7 @@
 import invariant from 'tiny-invariant';
 import { isSorted } from './isSorted';
 import { ZERO } from '../../core';
-import { BN } from 'bn.js';
+import BN from 'bn.js';
 import { Tick } from '../entities';
 
 function tickComparator(a: Tick, b: Tick) {

@@ -1,5 +1,5 @@
 import invariant from 'tiny-invariant';
-import { BN } from 'bn.js';
+import BN from 'bn.js';
 
 import { Fraction } from './Fraction';
 import { Coin } from './Coin';

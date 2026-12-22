@@ -27,9 +27,12 @@ export class AmmPool extends BasePool {
   }: PairConstructorArgs) {
     invariant(coins.length === 2, 'COINS_LENGTH');
 
-    coins = coins[0].sortsBefore(coins[1])
-      ? [coins[0], coins[1]]
-      : [coins[1], coins[0]];
+    // Reorder reserves together with coins (2.x only reordered the coins).
+    const sorted = coins[0].sortsBefore(coins[1]);
+    coins = sorted ? [coins[0], coins[1]] : [coins[1], coins[0]];
+    if (!sorted && reserves.length === 2) {
+      reserves = [reserves[1], reserves[0]];
+    }
 
     super(objectId, coins, reserves);
     this.feeRate = feeRate;

@@ -1,4 +1,4 @@
-import { BN } from 'bn.js';
+import BN from 'bn.js';
 
 export const FACTORY_MODULE = 'factory';
 export const MODULE_ROUTER = 'router';

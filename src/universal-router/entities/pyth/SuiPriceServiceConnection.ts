@@ -1,4 +1,4 @@
-import { Buffer } from 'buffer';
+import { fromBase64, fromHex } from '@mysten/sui/utils';
 import invariant from 'tiny-invariant';
 import JsonBigInt from '../../utils/JsonBigInt';
 
@@ -18,7 +18,7 @@ export class SuiPriceServiceConnection {
    * @param priceIds Array of hex-encoded price ids.
    * @returns Array of buffers containing the price update data.
    */
-  async getPriceFeedsUpdateData(priceIds: string[]): Promise<Buffer[]> {
+  async getPriceFeedsUpdateData(priceIds: string[]): Promise<Uint8Array[]> {
     // Fetch the latest price feed update VAAs from the price service
     const queryParams = priceIds
       .map((priceId) => `ids[]=${encodeURIComponent(priceId)}`)
@@ -39,7 +39,7 @@ export class SuiPriceServiceConnection {
     const { data: latestVaas, encoding } = parsedResponse.binary;
 
     return latestVaas.map((latestVaa) =>
-      Buffer.from(latestVaa, encoding as BufferEncoding)
+      encoding === 'base64' ? fromBase64(latestVaa) : fromHex(latestVaa)
     );
   }
 }

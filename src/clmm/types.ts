@@ -1,3 +1,5 @@
+import { bcs } from "@mysten/sui/bcs";
+
 export type MoveObject<T> = {
   fields: T;
   type: string;
@@ -16,9 +18,13 @@ export type MoveInteger = {
 };
 
 export type MoveTable = {
-  id: ID;
+  id: string;
   size: string;
 };
+
+export const I32BCS = bcs.struct('I32', {
+  bits: bcs.u32(),
+});
 
 export interface RewardInfo {
   ended_at_seconds: string;
@@ -32,32 +38,32 @@ export interface RewardInfo {
 
 export type PoolRawData = {
   id: ID;
-  coin_type_x: MoveObject<MoveTypeName>;
-  coin_type_y: MoveObject<MoveTypeName>;
+  coin_type_x: string;
+  coin_type_y: string;
   liquidity: string;
   reserve_x: string;
   reserve_y: string;
   sqrt_price: string;
   swap_fee_rate: string;
-  tick_index: MoveObject<MoveInteger>;
+  tick_index: MoveInteger;
   tick_spacing: number;
   fee_growth_global_x: string;
   fee_growth_global_y: string;
   reward_infos: MoveObject<RewardInfo>[];
-  ticks: MoveObject<MoveTable>;
+  ticks: MoveTable;
 };
 
 export type PositionRawData = {
   id: ID;
   liquidity: string;
   pool_id: string;
-  tick_lower_index: MoveObject<MoveInteger>;
-  tick_upper_index: MoveObject<MoveInteger>;
+  tick_lower_index: MoveInteger;
+  tick_upper_index: MoveInteger;
   coins_owed_x: string;
   coins_owed_y: string;
   fee_growth_inside_x_last: string;
   fee_growth_inside_y_last: string;
-  reward_infos: MoveObject<PositionRewardInfo>[];
+  reward_infos: PositionRewardInfo[];
 };
 
 export type PositionRewardInfo = {
@@ -69,7 +75,7 @@ export type TickRawData = {
   fee_growth_outside_x: string;
   fee_growth_outside_y: string;
   liquidity_gross: string;
-  liquidity_net: MoveObject<MoveInteger>;
+  liquidity_net: MoveInteger;
   reward_growths_outside: string[];
   seconds_out_side: string;
   seconds_per_liquidity_out_side: string;

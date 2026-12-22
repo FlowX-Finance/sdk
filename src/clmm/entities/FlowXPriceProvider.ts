@@ -10,7 +10,7 @@ export class FlowXPriceProvider implements PriceProvider {
     reject: ((reason?: any) => void) | null;
   }> | null = [];
   #coinProvider: CoinProvider;
-  #pendingAggregator: NodeJS.Timer | null;
+  #pendingAggregator: ReturnType<typeof setTimeout> | null = null;
 
   constructor(network: NETWORK) {
     // invariant(network === 'mainnet', 'ONLY_MAINNET');

@@ -7,3 +7,5 @@ export * from './time';
 export * from './fetcher';
 export * from './standardShortCoinType';
 export * from './promise';
+export * from './simulate';
+export * from './swapMath';

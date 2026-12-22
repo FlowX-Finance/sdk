@@ -1,4 +1,4 @@
-import { BN } from 'bn.js';
+import BN from 'bn.js';
 import { Config } from './types';
 
 export const MODULE_UNIVERSAL_ROUTER = 'universal_router';
@@ -46,7 +46,11 @@ export enum Protocol {
   SUI_REWARDS = 'SUI_REWARDS',
   CETUS_DLMM = 'CETUS_DLMM',
   BOLT = 'BOLT',
+  MAGMA_PROP_AMM = 'MAGMA_PROP_AMM',
 }
+
+/** `getRoutes` default `excludeSources`: FLOWX_PMM (2.x default). */
+export const DEFAULT_EXCLUDED_SOURCES: readonly Protocol[] = Object.freeze([Protocol.FLOWX_PMM]);
 
 export enum CommissionType {
   PERCENTAGE,

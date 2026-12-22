@@ -1,4 +1,5 @@
-import { BN } from 'bn.js';
+import { resolveDeadline } from '../../core/utils/getDeadlineTimeMs';
+import BN from 'bn.js';
 import { isValidSuiAddress } from '@mysten/sui/utils';
 
 import { Coin, NETWORK, ZERO, sumBn } from '../../core';
@@ -13,8 +14,8 @@ export class MultiTradesBuilder<CInput extends Coin, COutput extends Coin> {
   private _network!: NETWORK;
   private _sender: string | undefined;
   private _recipient: string | undefined;
-  private _slippage: number;
-  private _deadline: number = Number.MAX_SAFE_INTEGER;
+  private _slippage!: number;
+  private _deadline: number | undefined;
   private _commissions: Commission[] = [];
   private _routeGroups: Route<CInput, COutput>[][] = [];
 
@@ -115,7 +116,7 @@ export class MultiTradesBuilder<CInput extends Coin, COutput extends Coin> {
           amountIn: totalAmountIn,
           amountOut,
           slippage: this._slippage,
-          deadline: this._deadline,
+          deadline: resolveDeadline(this._deadline),
           routes,
           commission,
         })

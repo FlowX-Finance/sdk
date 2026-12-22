@@ -1,3 +1,4 @@
+import { resolveDeadline } from '../core/utils/getDeadlineTimeMs';
 import {
   coinWithBalance,
   Transaction,
@@ -19,11 +20,12 @@ import {
 import { CoinAmount } from '../core/entities/CoinAmount';
 import invariant from 'tiny-invariant';
 import { PositionRawData } from './types';
-import { chunk } from 'lodash';
+import { chunk } from '../core/utils/internal';
 
 export interface IncreaseLiquidityOptions {
   slippageTolerance: Percent;
-  deadline: number;
+  /** ms timestamp; defaults to now + 20 min. Validated (future, <= 1 year). */
+  deadline?: number;
   coinXIn?: TransactionArgument;
   coinYIn?: TransactionArgument;
   createPosition?: boolean;
@@ -31,7 +33,8 @@ export interface IncreaseLiquidityOptions {
 
 export interface DecreaseLiquidityOptions {
   slippageTolerance: Percent;
-  deadline: number;
+  /** ms timestamp; defaults to now + 20 min. Validated (future, <= 1 year). */
+  deadline?: number;
   collectOptions?: CollectOptions;
 }
 
@@ -149,7 +152,7 @@ export class ClmmPositionManager extends TxBuilder {
         coinYIn,
         this._tx.pure.u64(amountXMin),
         this._tx.pure.u64(amountYMin),
-        this._tx.pure.u64(options.deadline),
+        this._tx.pure.u64(resolveDeadline(options.deadline)),
         this._tx.object(CONFIGS[this.network].versionObject),
         this._tx.object(SUI_CLOCK_OBJECT_ID),
       ],
@@ -184,7 +187,7 @@ export class ClmmPositionManager extends TxBuilder {
         this._tx.pure.u128(position.liquidity.toString()),
         this._tx.pure.u64(amountXMin),
         this._tx.pure.u64(amountYMin),
-        this._tx.pure.u64(options.deadline),
+        this._tx.pure.u64(resolveDeadline(options.deadline)),
         this._tx.object(CONFIGS[this.network].versionObject),
         this._tx.object(SUI_CLOCK_OBJECT_ID),
       ],
@@ -263,13 +266,8 @@ export class ClmmPositionManager extends TxBuilder {
   }
 
   public async getPosition(positionId: string): Promise<ClmmPosition> {
-    const positionObject: any = await this._client.getObject({
+    const positionObject: any = await this._adapter.getObject({
       id: positionId,
-      options: {
-        showContent: true,
-        showType: true,
-        showOwner: true,
-      },
     });
     invariant(
       positionObject.data &&
@@ -277,7 +275,7 @@ export class ClmmPositionManager extends TxBuilder {
       'invalid position'
     );
 
-    const rawData = positionObject.data.content?.['fields'] as PositionRawData;
+    const rawData = positionObject.data.content as PositionRawData;
 
     const poolInfo = await this.poolManager.getPoolDetail(rawData.pool_id);
 
@@ -286,10 +284,10 @@ export class ClmmPositionManager extends TxBuilder {
       owner: positionObject.data.owner?.['AddressOwner'],
       pool: poolInfo,
       tickLower: Number(
-        BigInt.asIntN(32, BigInt(rawData.tick_lower_index.fields.bits))
+        BigInt.asIntN(32, BigInt(rawData.tick_lower_index.bits))
       ),
       tickUpper: Number(
-        BigInt.asIntN(32, BigInt(rawData.tick_upper_index.fields.bits))
+        BigInt.asIntN(32, BigInt(rawData.tick_upper_index.bits))
       ),
       liquidity: rawData.liquidity,
       coinsOwedX: rawData.coins_owed_x,
@@ -298,9 +296,9 @@ export class ClmmPositionManager extends TxBuilder {
       feeGrowthInsideYLast: rawData.fee_growth_inside_y_last,
       rewardInfos: poolInfo.poolRewards.map((_, idx) => ({
         coinsOwedReward:
-          rawData.reward_infos[idx]?.fields.coins_owed_reward || '0',
+          rawData.reward_infos[idx].coins_owed_reward || '0',
         rewardGrowthInsideLast:
-          rawData.reward_infos[idx]?.fields.reward_growth_inside_last || '0',
+          rawData.reward_infos[idx].reward_growth_inside_last || '0',
       })),
     });
   }
@@ -308,17 +306,12 @@ export class ClmmPositionManager extends TxBuilder {
   public async getUserPositions(address: string): Promise<ClmmPosition[]> {
     const listPositionOnchain: any[] = await this.getFullyOwnedObjects(
       address,
-      {
-        showContent: true,
-      },
-      {
-        StructType: CONFIGS[this.network].positionType,
-      }
+      CONFIGS[this.network].positionType,
     );
 
     const poolIds = listPositionOnchain
       .map(
-        (item) => (item.data?.content?.['fields'] as PositionRawData).pool_id
+        (item) => (item.data?.content as PositionRawData).pool_id
       )
       .filter((poolId) => !!poolId);
 
@@ -328,7 +321,7 @@ export class ClmmPositionManager extends TxBuilder {
     return listPositionOnchain.map((item) => {
       invariant(item.data, 'invalid position');
 
-      const rawData = item.data.content?.['fields'] as PositionRawData;
+      const rawData = item.data.content as PositionRawData;
       const pool = poolInfos.find((poolInfo) => poolInfo.id == rawData.pool_id);
       invariant(pool, 'pool not found');
 
@@ -337,10 +330,10 @@ export class ClmmPositionManager extends TxBuilder {
         owner: address,
         pool: pool,
         tickLower: Number(
-          BigInt.asIntN(32, BigInt(rawData.tick_lower_index.fields.bits))
+          BigInt.asIntN(32, BigInt(rawData.tick_lower_index.bits))
         ),
         tickUpper: Number(
-          BigInt.asIntN(32, BigInt(rawData.tick_upper_index.fields.bits))
+          BigInt.asIntN(32, BigInt(rawData.tick_upper_index.bits))
         ),
         liquidity: rawData.liquidity,
         coinsOwedX: rawData.coins_owed_x,
@@ -349,9 +342,9 @@ export class ClmmPositionManager extends TxBuilder {
         feeGrowthInsideYLast: rawData.fee_growth_inside_y_last,
         rewardInfos: pool.poolRewards.map((_, idx) => ({
           coinsOwedReward:
-            rawData.reward_infos[idx]?.fields.coins_owed_reward || '0',
+            rawData.reward_infos[idx].coins_owed_reward || '0',
           rewardGrowthInsideLast:
-            rawData.reward_infos[idx]?.fields.reward_growth_inside_last || '0',
+            rawData.reward_infos[idx].reward_growth_inside_last || '0',
         })),
       });
     });
@@ -384,7 +377,7 @@ export class ClmmPositionManager extends TxBuilder {
         });
       }
       positionOnchainResult.push(
-        await this._client.devInspectTransactionBlock({
+        await this._adapter.devInspectTransactionBlock({
           transactionBlock: this.getTx(),
           sender: positions[0].owner,
         })
@@ -423,7 +416,7 @@ export class ClmmPositionManager extends TxBuilder {
           )
           .map((it: any) =>
             CoinAmount.fromRawAmount(
-              new Coin(it.parsedJson.reward_coin_type.name),
+              new Coin(it.parsedJson.reward_coin_type),
               it.parsedJson.amount
             )
           )

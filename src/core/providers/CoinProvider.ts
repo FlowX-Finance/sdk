@@ -1,5 +1,4 @@
-import _ from 'lodash';
-import CryptoJS from 'crypto-js';
+import { stableStringify } from '../utils/internal';
 import { normalizeStructTag } from '@mysten/sui/utils';
 
 import { Coin } from '../entities';
@@ -41,9 +40,7 @@ export class CoinProvider implements ICoinProvider {
       sortDirection: filter?.sortDirection ?? 'asc',
       searchKey: filter?.searchKey,
     };
-    const key = `QUERY_COIN ${CryptoJS.MD5(
-      JSON.stringify(_.values(variables))
-    )}`;
+    const key = `QUERY_COIN ${stableStringify(variables)}`;
 
     let response = sdkCache.get(key);
 
@@ -61,7 +58,7 @@ export class CoinProvider implements ICoinProvider {
       });
 
       sdkCache.set(
-        `QUERY_COIN ${CryptoJS.MD5(JSON.stringify(_.values(variables)))}`,
+        key,
         response
       );
     }
@@ -90,9 +87,7 @@ export class CoinProvider implements ICoinProvider {
     coinTypes: string[],
     refreshCache = false
   ): Promise<Coin[]> {
-    const key = `MULTI_GET_COINS_${CryptoJS.MD5(
-      JSON.stringify(_.values(coinTypes))
-    )}`;
+    const key = `MULTI_GET_COINS_${stableStringify(coinTypes)}`;
 
     if (!refreshCache) {
       const cached = sdkCache.get<Coin[]>(key);

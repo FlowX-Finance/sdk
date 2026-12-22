@@ -1,3 +1,4 @@
-import NodeCache from 'node-cache';
+import { TtlCache } from './utils/internal';
 
-export const sdkCache = new NodeCache({ stdTTL: 100, checkperiod: 120 });
+/** In-memory cache shared by SDK readers (node-cache compatible subset). */
+export const sdkCache = new TtlCache(100);

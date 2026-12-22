@@ -1,5 +1,0 @@
-export interface IPricePredictPool {
-  id: string;
-  marketCoinType: string;
-  bettingCoinType: string;
-}

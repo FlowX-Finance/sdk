@@ -1,12 +1,11 @@
-import { SuiClient } from '@mysten/sui/client';
 import { Transaction } from '@mysten/sui/transactions';
-import { uniq } from 'lodash';
+import { uniq } from '../../../core/utils/internal';
 
 import { Coin } from '../../../core';
 import { Route } from '../Route';
 import { SuiPriceServiceConnection, SuiPythClient } from '../pyth';
 import { OracleInfo, OracleType } from '../../types';
-import objectHash from 'object-hash';
+import { SuiGrpcClient } from '@mysten/sui/grpc';
 
 interface PythConfig {
   priceServiceEndpoint: string;
@@ -15,14 +14,17 @@ interface PythConfig {
 }
 
 interface PythHelperConstructorOptions {
-  client: SuiClient;
+  client: SuiGrpcClient;
   pythConfig: PythConfig;
 }
 
 export class PythHelper {
   private _pythPriceServiceConnection: SuiPriceServiceConnection;
   private _pythClient: SuiPythClient;
-  private static _instances: { [key: string]: PythHelper } = {};
+  private static _instances = new WeakMap<
+    SuiGrpcClient,
+    Map<string, PythHelper>
+  >();
 
   constructor(options: PythHelperConstructorOptions) {
     this._pythPriceServiceConnection = new SuiPriceServiceConnection(
@@ -37,12 +39,18 @@ export class PythHelper {
   }
 
   static getInstance(options: PythHelperConstructorOptions): PythHelper {
-    const key = objectHash(options);
-
-    let instance = PythHelper._instances[key];
+    const { priceServiceEndpoint, pythStateObjectId, wormholeStateObjectId } =
+      options.pythConfig;
+    const key = `${priceServiceEndpoint}|${pythStateObjectId}|${wormholeStateObjectId}`;
+    let perClient = PythHelper._instances.get(options.client);
+    if (!perClient) {
+      perClient = new Map();
+      PythHelper._instances.set(options.client, perClient);
+    }
+    let instance = perClient.get(key);
     if (!instance) {
       instance = new PythHelper(options);
-      PythHelper._instances[key] = instance;
+      perClient.set(key, instance);
     }
 
     return instance;

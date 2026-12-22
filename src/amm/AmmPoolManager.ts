@@ -15,7 +15,8 @@ import {
 import invariant from 'tiny-invariant';
 import { PoolMetadataBcs } from './bcs/types';
 import { AmmPool } from './entities/AmmPool';
-import _ from 'lodash';
+import * as _ from '../core/utils/internal';
+import { normalizeStructTag, parseStructTag } from '@mysten/sui/utils';
 
 export class AmmPoolManager extends TxBuilder {
   invokeGetPool =
@@ -35,7 +36,7 @@ export class AmmPoolManager extends TxBuilder {
   async getPool(params: { coinX: Coin; coinY: Coin }) {
     const tx = new Transaction();
     this.invokeGetPool(params)(tx);
-    const resp = await this._client.devInspectTransactionBlock({
+    const resp = await this._adapter.devInspectTransactionBlock({
       transactionBlock: tx,
       sender: ADDRESS_ZERO,
     });
@@ -71,7 +72,7 @@ export class AmmPoolManager extends TxBuilder {
       this.invokeGetPool(param)(tx);
     }
 
-    const resp = await this._client.devInspectTransactionBlock({
+    const resp = await this._adapter.devInspectTransactionBlock({
       transactionBlock: tx,
       sender: ADDRESS_ZERO,
     });
@@ -108,11 +109,11 @@ export class AmmPoolManager extends TxBuilder {
     );
     const pairCoinTypes: { coinX: Coin; coinY: Coin }[] =
       dynamicFieldsPairs.map((it: any) => {
-        const data = it.name.value.split('-');
+        const structTag = parseStructTag(it.valueType);
 
         return {
-          coinX: new Coin(data[1]),
-          coinY: new Coin(data[2]),
+          coinX: new Coin(normalizeStructTag(structTag.typeParams[0])),
+          coinY: new Coin(normalizeStructTag(structTag.typeParams[1])),
         };
       });
 

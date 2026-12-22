@@ -27,10 +27,10 @@ import {
   SUI_CLOCK_OBJECT_ID,
   SUI_TYPE_ARG,
 } from '@mysten/sui/utils';
-import { SuiClient } from '@mysten/sui/client';
 import { bcs } from '@mysten/sui/bcs';
 import invariant from 'tiny-invariant';
 import { PythHelper } from './helpers';
+import { SuiGrpcClient } from '@mysten/sui/grpc';
 
 export interface TradeOptions<CInput extends Coin, COutput extends Coin>
   extends Partial<BuildTransactionOptions> {
@@ -46,7 +46,7 @@ export interface TradeOptions<CInput extends Coin, COutput extends Coin>
 }
 
 export interface BuildTransactionOptions {
-  client: SuiClient;
+  client: SuiGrpcClient;
   isDevInspect?: boolean;
 }
 
@@ -151,10 +151,9 @@ export class Trade<CInput extends Coin, COutput extends Coin> {
           tx.pure.u64(this.amountOut.toString()),
           tx.pure.u64(this.slippage),
           tx.pure.u64(this.deadline),
-          tx.pure(
-            bcs
-              .vector(bcs.U64)
-              .serialize(this.routes.map((route) => route.amountIn.toString()))
+          tx.pure.vector(
+            'u64',
+            this.routes.map((route) => route.amountIn.toString())
           ),
           commissionOpt,
           tx.object(CONFIGS[this.network].versionedObjectId),
@@ -191,13 +190,20 @@ export class Trade<CInput extends Coin, COutput extends Coin> {
 
     const tx = new Transaction();
     // Take coin in from sender
-    const coinIn = await this.input.take({
-      owner: this.sender,
-      amount: this.amountIn,
-      tx,
-      client: params.client,
-      isDevInspect: params.isDevInspect,
-    });
+    tx.setSenderIfNotSet(this.sender);
+
+    const coinIn = coinWithBalance({
+      balance: BigInt(this.amountIn.toString()),
+      type: this.input.coinType,
+      useGasCoin: this.input.coinType === normalizeStructTag(SUI_TYPE_ARG),
+    })(tx);
+    // const coinIn = await this.input.take({
+    //   owner: this.sender,
+    //   amount: this.amountIn,
+    //   tx,
+    //   client: params.client,
+    //   isDevInspect: params.isDevInspect,
+    // });
 
     const pythHelper = PythHelper.getInstance({
       client: params.client,
@@ -223,7 +229,7 @@ export class Trade<CInput extends Coin, COutput extends Coin> {
     let coinIn = params.coinIn;
     if (!coinIn) {
       invariant(this.sender, 'SENDER');
-
+      tx.setSenderIfNotSet(this.sender);
       coinIn = coinWithBalance({
         balance: BigInt(this.amountIn.toString()),
         type: this.input.coinType,

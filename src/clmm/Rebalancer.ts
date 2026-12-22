@@ -1,7 +1,6 @@
 import BN from 'bn.js';
 import invariant from 'tiny-invariant';
 import { Transaction, TransactionResult } from '@mysten/sui/transactions';
-import { getFullnodeUrl, SuiClient } from '@mysten/sui/client';
 
 import {
   BigintIsh,
@@ -25,6 +24,9 @@ import {
 } from '../universal-router';
 import { ClmmPositionManager } from './ClmmPositionManager';
 import { ClmmPoolManager } from './ClmmPoolManager';
+import { SuiGrpcClient } from '@mysten/sui/grpc';
+import { getFullnodeUrl } from '../core/constants';
+import { getDeadlineAtTimestampMs } from '../core/utils/getDeadlineTimeMs';
 
 interface RebalancerConstructorArgs {
   network: NETWORK;
@@ -37,7 +39,7 @@ interface RebalanceOptions {
   includeSources?: Protocol[];
   excludeSources?: Protocol[];
   priceProvider?: PriceProvider;
-  client?: SuiClient;
+  client?: SuiGrpcClient;
   commission?: {
     address: string;
     fee: number;
@@ -79,7 +81,7 @@ export class Rebalancer {
       this.positionManager.tx(tx);
       this.positionManager.decreaseLiquidity(position, {
         slippageTolerance: slippageTolerance,
-        deadline: Number.MAX_SAFE_INTEGER,
+        deadline: getDeadlineAtTimestampMs(),
       });
 
       const collectResult = this.positionManager.collect(position, {
@@ -117,8 +119,9 @@ export class Rebalancer {
     async (tx: Transaction) => {
       const client =
         options?.client ||
-        new SuiClient({
-          url: getFullnodeUrl(this.network),
+        new SuiGrpcClient({
+          baseUrl: getFullnodeUrl(this.network),
+          network: this.network
         });
       const priceProvider =
         options?.priceProvider || new FlowXPriceProvider(this.network);
@@ -130,6 +133,12 @@ export class Rebalancer {
         options?.slippageTolerance ?? BPS,
         BPS
       );
+      // 2.x accepted this option but never applied it (bug). It is a signed
+      // value in 1e6 BPS, e.g. -50_000 = reject quotes with impact worse than -5%.
+      const priceImpactThreshold =
+        options?.priceImpactPercentThreshold !== undefined
+          ? new Percent(options.priceImpactPercentThreshold, BPS)
+          : undefined;
 
       const feeAmounts = await position.getFees();
       const burnAmounts = {
@@ -192,7 +201,7 @@ export class Rebalancer {
           excludePools: [position.pool.id],
           commission
         });
-        this.checkPriceImpact(quote);
+        this.checkPriceImpact(quote, priceImpactThreshold);
 
         expectedMintAmounts.amountX =
           expectedMintAmounts.amountX.sub(zapAmount);
@@ -233,7 +242,7 @@ export class Rebalancer {
           excludePools: [position.pool.id],
           commission
         });
-        this.checkPriceImpact(quote);
+        this.checkPriceImpact(quote, priceImpactThreshold);
 
         expectedMintAmounts.amountY =
           expectedMintAmounts.amountY.sub(zapAmount);
@@ -272,7 +281,7 @@ export class Rebalancer {
           coinXIn: collectedX,
           coinYIn: collectedY,
           slippageTolerance,
-          deadline: Number.MAX_SAFE_INTEGER,
+          deadline: getDeadlineAtTimestampMs(),
           createPosition: true,
         }
       ) as TransactionResult;

@@ -29,8 +29,8 @@ export class ClmmPool extends BasePool {
   public readonly poolRewards!: ClmmPoolReward[];
   public readonly tickDataProvider!: TickDataProvider;
 
-  private _coinXPrice: Price<Coin, Coin>;
-  private _coinYPrice: Price<Coin, Coin>;
+  private _coinXPrice?: Price<Coin, Coin>;
+  private _coinYPrice?: Price<Coin, Coin>;
 
   constructor(
     objectId: string,
@@ -47,9 +47,16 @@ export class ClmmPool extends BasePool {
   ) {
     invariant(coins.length === 2, 'COINS_LENGTH');
 
-    coins = coins[0].sortsBefore(coins[1])
-      ? [coins[0], coins[1]]
-      : [coins[1], coins[0]];
+    // Pools are always keyed by sorted coin types (X < Y). If the caller passed
+    // them reversed, reorder the reserves together with the coins (2.x only
+    // reordered the coins, silently pairing X with Y's reserve).
+    // NOTE: sqrtPriceX64 / tickCurrent / fee growth are always interpreted as
+    // "Y per X" of the SORTED pair, as on-chain.
+    const sorted = coins[0].sortsBefore(coins[1]);
+    coins = sorted ? [coins[0], coins[1]] : [coins[1], coins[0]];
+    if (!sorted && reserves.length === 2) {
+      reserves = [reserves[1], reserves[0]];
+    }
     super(objectId, coins, reserves);
 
     this.fee = fee;

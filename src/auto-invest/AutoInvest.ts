@@ -198,13 +198,13 @@ export class AutoInvest extends TxBuilder {
       });
     }
 
-    const resp = await this._client.devInspectTransactionBlock({
+    const resp = await this._adapter.devInspectTransactionBlock({
       transactionBlock: tx,
       sender: ADDRESS_ZERO,
     });
 
     return (
-      resp.results?.map((result) =>
+      resp.results?.map((result: any) =>
         bcs.Bool.parse(new Uint8Array(result.returnValues?.[0]?.[0] ?? []))
       ) ?? []
     );
@@ -230,13 +230,15 @@ export class AutoInvest extends TxBuilder {
     });
 
     const results = (
-      await this._client.devInspectTransactionBlock({
+      await this._adapter.devInspectTransactionBlock({
         transactionBlock: tx,
         sender: ADDRESS_ZERO,
       })
     ).results;
 
-    if (!results) {
+    // gRPC simulate returns [] (not undefined) when the query aborts, e.g.
+    // for an owner without any plan.
+    if (!results || results.length === 0) {
       return {
         plans: [],
         cursor: null,
@@ -298,7 +300,7 @@ export class AutoInvest extends TxBuilder {
     });
 
     const results = (
-      await this._client.devInspectTransactionBlock({
+      await this._adapter.devInspectTransactionBlock({
         transactionBlock: tx,
         sender: ADDRESS_ZERO,
       })

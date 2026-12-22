@@ -1,4 +1,4 @@
-import { BN } from 'bn.js';
+import BN from 'bn.js';
 import { BigintIsh, Coin, Price, Q128 } from '../../core';
 import { ClmmTickMath } from './ClmmTickMath';
 import { encodeSqrtRatioX64 } from './encodeSqrtRatioX64';

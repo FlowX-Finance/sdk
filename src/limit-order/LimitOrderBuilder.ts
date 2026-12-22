@@ -12,15 +12,15 @@ import {
 import BN from 'bn.js';
 import { CONFIGS } from './constants';
 import { BPS } from '../universal-router';
-import { SUI_CLOCK_OBJECT_ID } from '@mysten/sui.js/utils';
+import { SUI_CLOCK_OBJECT_ID } from '@mysten/sui/utils';
 import BigNumber from 'bignumber.js';
 
 export class LimitOrderBuilder<
   CMaker extends Coin,
   CTaker extends Coin
 > extends TxBuilder {
-  private _coinMaker: CMaker;
-  private _coinTaker: CTaker;
+  private _coinMaker!: CMaker;
+  private _coinTaker!: CTaker;
 
   constructor(network: NETWORK) {
     super(network);
@@ -59,11 +59,14 @@ export class LimitOrderBuilder<
       'INVALID_EXPIRED_TIMESTAMP'
     );
 
+    // 2.x used `!this._coinIn && ...`, which rejected every call that supplied
+    // `coinIn` explicitly. Either a coin argument or (amountIn + sender) is required.
     invariant(
-      !this._coinIn && !new BigNumber((args.amountIn ?? '0').toString()).eq(0),
+      !!this._coinIn ||
+        !new BigNumber((args.amountIn ?? '0').toString()).eq(0),
       'INVALID_INPUT_AMOUNT'
     );
-    invariant(!this._coinIn && this._sender, 'SENDER_NOT_FOUND');
+    invariant(!!this._coinIn || !!this._sender, 'SENDER_NOT_FOUND');
 
     const tx = this._tx;
 
@@ -77,16 +80,13 @@ export class LimitOrderBuilder<
       });
     }
 
-    const addressOpts = tx.moveCall({
-      target: `0x1::option::none`,
-      typeArguments: ['address'],
-      arguments: [],
-    });
-    const addressOpts2 = tx.moveCall({
-      target: `0x1::option::none`,
-      typeArguments: ['address'],
-      arguments: [],
-    });
+    const optAddress = (addr?: string) =>
+      addr
+        ? tx.moveCall({ target: `0x1::option::some`, typeArguments: ['address'], arguments: [tx.pure.address(addr)] })
+        : tx.moveCall({ target: `0x1::option::none`, typeArguments: ['address'], arguments: [] });
+    // place_order(orderbook, client_order_id, recipient: Option<address>, allowed_taker: Option<address>, ...)
+    const addressOpts = optAddress(args.recipient);
+    const addressOpts2 = optAddress(args.allowedTaker);
 
     return tx.moveCall({
       target: `${CONFIGS[this.network].packageId}::orderbook::place_order`,
@@ -167,7 +167,7 @@ export class LimitOrderBuilder<
     });
 
     let cursor;
-    if (args.cursor) {
+    if (args.cursor !== undefined && args.cursor !== null) {
       cursor = tx.moveCall({
         target: `0x1::option::some`,
         typeArguments: ['u64'],

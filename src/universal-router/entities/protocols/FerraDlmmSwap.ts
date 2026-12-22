@@ -5,7 +5,7 @@ import {
 import { Coin, Percent } from '../../../core';
 import { Protocol } from '../../constants';
 import { Swap, SwapConstructorOptions } from '../Swap';
-import { SUI_CLOCK_OBJECT_ID } from '@mysten/sui.js/utils';
+import { SUI_CLOCK_OBJECT_ID } from '@mysten/sui/utils';
 
 export interface DipCoinDexSwapProtocolConfig {
   wrappedRouterPackageId: string;

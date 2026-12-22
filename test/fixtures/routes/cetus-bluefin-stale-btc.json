@@ -1,0 +1,63 @@
+{
+ "tokenIn": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+ "tokenOut": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+ "amountIn": "100000000",
+ "amountOut": "70157",
+ "amountInUsd": "0.06400298401450306",
+ "amountOutUsd": "0.070157",
+ "priceImpact": "0.09615201666382359",
+ "feeToken": "",
+ "feeAmount": "0",
+ "paths": [
+  [
+   {
+    "poolId": "0x0fb4ad0e4c2c2b0a45d3f7bc5585cc9cea8486a63e4ef5cb768ddd9414fbb97a",
+    "source": "CETUS",
+    "sourceType": "UNISWAP_V3",
+    "tokenIn": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+    "tokenOut": "0xaafb102dd0902f5055cadecd687fb5b71ca82ef0e0285d90afde828ec58ca96b::btc::BTC",
+    "amountIn": "100000000",
+    "amountOut": "110",
+    "extra": {
+     "nextStateSqrtRatioX64": "17566058117634191686628",
+     "nextStateLiquidity": 193711246304,
+     "nextStateTickCurrent": 137183,
+     "minSqrtPriceHasLiquidity": 4307090400,
+     "maxSqrtPriceHasLiquidity": "79005160168441461737552776218",
+     "swapXToY": false,
+     "fee": 2500,
+     "feeDenominator": 1000000
+    }
+   },
+   {
+    "poolId": "0xf0e4772e80800550368973d1f8ab2c9a7241ace8df8770452ee2bf3e3e67b8a1",
+    "source": "BLUEFIN",
+    "sourceType": "UNISWAP_V3",
+    "tokenIn": "0xaafb102dd0902f5055cadecd687fb5b71ca82ef0e0285d90afde828ec58ca96b::btc::BTC",
+    "tokenOut": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+    "amountIn": "110",
+    "amountOut": "70157",
+    "extra": {
+     "nextStateSqrtRatioX64": "467987648135738678784",
+     "nextStateLiquidity": 69019566,
+     "nextStateTickCurrent": 64674,
+     "minSqrtPriceHasLiquidity": 4296336659,
+     "maxSqrtPriceHasLiquidity": "79202910266154922620747521253",
+     "swapXToY": true,
+     "fee": 2000,
+     "feeDenominator": 1000000
+    }
+   }
+  ]
+ ],
+ "protocolConfig": {
+  "bluefin": {
+   "globalConfigObjectId": "0x03db251ba509a8d5d8777b6338836082335d93eecbdd09a11e190a1cff51c352",
+   "wrappedRouterPackageId": "0xf4f9cb1af69b44abdcc43f68aad3fcbde27600d5019469f1759b3b200e8ca896"
+  },
+  "cetus": {
+   "globalConfigObjectId": "0xdaa46292632c3c4d8f31f23ea0f9b36a28ff3677e9684980e4438403a67a3d8f",
+   "wrappedRouterPackageId": "0x06c33789120fd9aee2b8edf54de23b9d7fcc14e3478461b8f7a221fcd2b8bceb"
+  }
+ }
+}

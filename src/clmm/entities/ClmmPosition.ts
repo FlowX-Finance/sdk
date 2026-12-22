@@ -27,7 +27,7 @@ import {
 import { encodeSqrtRatioX64 } from '../utils/encodeSqrtRatioX64';
 import { ClmmFullMath } from '../utils/ClmmFullMath';
 import { ClmmPositionReward } from './ClmmPositionReward';
-import { isNil } from 'lodash';
+import { isNil } from '../../core/utils/internal';
 
 interface PositionRewardInfoArgs {
   coinsOwedReward: BigintIsh;
@@ -608,9 +608,13 @@ export class ClmmPosition extends ObjectId {
             rewardInfo.lastUpdateTime,
           0
         );
-        const pendingRewardGrowth = new BN(rewardInfo.rewardPerSeconds)
-          .mul(new BN(elapsedSecs))
-          .div(new BN(this.pool.liquidity));
+        // 2.x divided by pool liquidity unconditionally (throws when 0).
+        const poolLiquidity = new BN(this.pool.liquidity);
+        const pendingRewardGrowth = poolLiquidity.isZero()
+          ? ZERO
+          : new BN(rewardInfo.rewardPerSeconds)
+              .mul(new BN(elapsedSecs))
+              .div(poolLiquidity);
 
         return new BN(rewardInfo.rewardGrowthGlobal).add(pendingRewardGrowth);
       })

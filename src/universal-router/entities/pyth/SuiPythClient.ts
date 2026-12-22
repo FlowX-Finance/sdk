@@ -1,8 +1,8 @@
-import { SuiClient } from '@mysten/sui/client';
-import { SUI_CLOCK_OBJECT_ID } from '@mysten/sui/utils';
+import { SUI_CLOCK_OBJECT_ID, fromHex } from '@mysten/sui/utils';
 import { Transaction } from '@mysten/sui/transactions';
 import { bcs } from '@mysten/sui/bcs';
-import { Buffer } from 'buffer';
+import { SuiGrpcClient } from '@mysten/sui/grpc';
+import { SuiClientAdapter } from '../../../core/entities/SuiClientAdapter';
 
 export type ObjectId = string;
 
@@ -13,7 +13,7 @@ export class SuiPythClient {
   private priceFeedObjectIdCache: Map<string, ObjectId> = new Map();
   private baseUpdateFee: number | undefined;
   constructor(
-    public provider: SuiClient,
+    public provider: SuiGrpcClient,
     public pythStateId: ObjectId,
     public wormholeStateId: ObjectId,
     priceFeedObjectIdCache?: Record<string, ObjectId>
@@ -34,9 +34,9 @@ export class SuiPythClient {
 
   async getBaseUpdateFee(): Promise<number> {
     if (this.baseUpdateFee === undefined) {
-      const result = await this.provider.getObject({
+      const adapter = new SuiClientAdapter(this.provider);
+      const result = await adapter.getObject({
         id: this.pythStateId,
-        options: { showContent: true },
       });
       if (
         !result.data ||
@@ -44,7 +44,7 @@ export class SuiPythClient {
         result.data.content.dataType !== 'moveObject'
       )
         throw new Error('Unable to fetch pyth state object');
-      this.baseUpdateFee = (result.data.content.fields as any)[
+      this.baseUpdateFee = (result.data.content as any)[
         'base_update_fee'
       ] as number;
     }
@@ -59,16 +59,14 @@ export class SuiPythClient {
    * @returns package id
    */
   async getPackageId(objectId: ObjectId): Promise<ObjectId> {
-    const state = await this.provider
+    const adapter = new SuiClientAdapter(this.provider);
+    const state = await adapter
       .getObject({
         id: objectId,
-        options: {
-          showContent: true,
-        },
       })
       .then((result) => {
         if (result.data?.content?.dataType == 'moveObject') {
-          return result.data.content.fields;
+          return result.data.content;
         }
         console.log(result.data?.content);
 
@@ -78,7 +76,7 @@ export class SuiPythClient {
     if ('upgrade_cap' in state) {
       // eslint-disable-next-line @typescript-eslint/ban-ts-comment
       // @ts-ignore
-      return state.upgrade_cap.fields.package;
+      return state.upgrade_cap.package;
     }
 
     throw new Error('upgrade_cap not found');
@@ -89,14 +87,14 @@ export class SuiPythClient {
    * @param vaas array of vaas to verify
    * @param tx transaction block to add commands to
    */
-  async verifyVaas(wormholePackageId: string, vaas: Buffer[], tx: Transaction) {
+  async verifyVaas(wormholePackageId: string, vaas: Uint8Array[], tx: Transaction) {
     const verifiedVaas: any[] = [];
     for (const vaa of vaas) {
       const [verifiedVaa] = tx.moveCall({
         target: `${wormholePackageId}::vaa::parse_and_verify`,
         arguments: [
           tx.object(this.wormholeStateId),
-          tx.pure(bcs.vector(bcs.u8()).serialize(vaa)),
+          tx.pure.vector('u8', vaa),
           tx.object(SUI_CLOCK_OBJECT_ID),
         ],
       });
@@ -113,7 +111,7 @@ export class SuiPythClient {
    */
   async updatePriceFeeds(
     tx: Transaction,
-    updates: Buffer[],
+    updates: Uint8Array[],
     feedIds: string[]
   ): Promise<ObjectId[]> {
     const [packageId, baseUpdateFee, wormholePackageId] = await Promise.all([
@@ -134,7 +132,7 @@ export class SuiPythClient {
       target: `${packageId}::pyth::create_authenticated_price_infos_using_accumulator`,
       arguments: [
         tx.object(this.pythStateId),
-        tx.pure(bcs.vector(bcs.u8()).serialize(updates[0])),
+        tx.pure.vector('u8', updates[0]),
         verifiedVaas[0],
         tx.object(SUI_CLOCK_OBJECT_ID),
       ],
@@ -201,13 +199,17 @@ export class SuiPythClient {
     const normalizedFeedId = feedId.replace('0x', '');
     if (!this.priceFeedObjectIdCache.has(normalizedFeedId)) {
       const { id: tableId, fieldType } = await this.getPriceTableInfo();
-      const result = await this.provider.getDynamicFieldObject({
+      const PriceIdentifier = bcs.struct('PriceIdentifier', {
+        bytes: bcs.vector(bcs.u8()),
+      });
+      const adapter = new SuiClientAdapter(this.provider);
+      const result = await adapter.getDynamicFieldObject({
         parentId: tableId,
         name: {
           type: `${fieldType}::price_identifier::PriceIdentifier`,
-          value: {
-            bytes: Array.from(Buffer.from(normalizedFeedId, 'hex')),
-          },
+          value: PriceIdentifier.serialize({
+            bytes: Array.from(fromHex(normalizedFeedId)),
+          }).toBytes(),
         },
       });
       if (!result.data || !result.data.content) {
@@ -220,7 +222,7 @@ export class SuiPythClient {
         normalizedFeedId,
         // eslint-disable-next-line @typescript-eslint/ban-ts-comment
         // @ts-ignore
-        result.data.content.fields.value
+        result.data.content.value
       );
     }
     return this.priceFeedObjectIdCache.get(normalizedFeedId);
@@ -232,24 +234,30 @@ export class SuiPythClient {
    */
   async getPriceTableInfo(): Promise<{ id: ObjectId; fieldType: ObjectId }> {
     if (this.priceTableInfo === undefined) {
-      const result = await this.provider.getDynamicFieldObject({
+      const result = await this.provider.core.getDynamicObjectField({
         parentId: this.pythStateId,
         name: {
           type: 'vector<u8>',
-          value: 'price_info',
+          bcs: bcs
+            .vector(bcs.u8())
+            .serialize([112, 114, 105, 99, 101, 95, 105, 110, 102, 111])
+            .toBytes(),
         },
+        include: {
+          json: true
+        }
       });
-      if (!result.data || !result.data.type) {
+      if (!result.object || !result.object.type) {
         throw new Error(
           'Price Table not found, contract may not be initialized'
         );
       }
-      let type = result.data.type.replace('0x2::table::Table<', '');
+      let type = result.object.type.replace('0x0000000000000000000000000000000000000000000000000000000000000002::table::Table<', '');
       type = type.replace(
-        '::price_identifier::PriceIdentifier, 0x2::object::ID>',
+        '::price_identifier::PriceIdentifier,0x0000000000000000000000000000000000000000000000000000000000000002::object::ID>',
         ''
       );
-      this.priceTableInfo = { id: result.data.objectId, fieldType: type };
+      this.priceTableInfo = { id: result.object.objectId, fieldType: type };
     }
     return this.priceTableInfo;
   }
@@ -259,15 +267,22 @@ export class SuiPythClient {
    * @param accumulatorMessage - the accumulator price update message
    * @returns vaa bytes as a uint8 array
    */
-  extractVaaBytesFromAccumulatorMessage(accumulatorMessage: Buffer): Buffer {
+  extractVaaBytesFromAccumulatorMessage(
+    accumulatorMessage: Uint8Array
+  ): Uint8Array {
     // the first 6 bytes in the accumulator message encode the header, major, and minor bytes
     // we ignore them, since we are only interested in the VAA bytes
-    const trailingPayloadSize = accumulatorMessage.readUint8(6);
+    const view = new DataView(
+      accumulatorMessage.buffer,
+      accumulatorMessage.byteOffset,
+      accumulatorMessage.byteLength
+    );
+    const trailingPayloadSize = view.getUint8(6);
     const vaaSizeOffset =
       7 + // header bytes (header(4) + major(1) + minor(1) + trailing payload size(1))
       trailingPayloadSize + // trailing payload (variable number of bytes)
       1; // proof_type (1 byte)
-    const vaaSize = accumulatorMessage.readUint16BE(vaaSizeOffset);
+    const vaaSize = view.getUint16(vaaSizeOffset, false);
     const vaaOffset = vaaSizeOffset + 2;
     return accumulatorMessage.subarray(vaaOffset, vaaOffset + vaaSize);
   }

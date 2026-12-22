@@ -60,7 +60,7 @@ export class AmmLiquidityMath {
     const rootK = sqrtBn(reserveX.mul(reserveY));
     const rootKLast = sqrtBn(kLast);
 
-    if (rootK === rootKLast) {
+    if (rootK.lte(rootKLast)) {
       return ZERO;
     }
 

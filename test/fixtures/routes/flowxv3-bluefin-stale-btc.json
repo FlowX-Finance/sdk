@@ -1,0 +1,64 @@
+{
+ "tokenIn": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+ "tokenOut": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+ "amountIn": "100000000",
+ "amountOut": "70157",
+ "amountInUsd": "0.06415729363941759",
+ "amountOutUsd": "0.070157",
+ "priceImpact": "0.0935155774229268",
+ "feeToken": "",
+ "feeAmount": "0",
+ "paths": [
+  [
+   {
+    "poolId": "0xea31debfe5d7d1da43db2d4030921c02ba02e7686420176086dec21520b94fe3",
+    "source": "FLOWX_CLMM",
+    "sourceType": "UNISWAP_V3",
+    "tokenIn": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+    "tokenOut": "0xaafb102dd0902f5055cadecd687fb5b71ca82ef0e0285d90afde828ec58ca96b::btc::BTC",
+    "amountIn": "100000000",
+    "amountOut": "110",
+    "extra": {
+     "nextStateSqrtRatioX64": "19397705323334609",
+     "nextStateLiquidity": 437892657,
+     "nextStateTickCurrent": -137157,
+     "minSqrtPriceHasLiquidity": 4307090400,
+     "maxSqrtPriceHasLiquidity": "79005160168441461737552776218",
+     "swapXToY": true,
+     "fee": 3000,
+     "feeDenominator": 1000000
+    }
+   },
+   {
+    "poolId": "0xf0e4772e80800550368973d1f8ab2c9a7241ace8df8770452ee2bf3e3e67b8a1",
+    "source": "BLUEFIN",
+    "sourceType": "UNISWAP_V3",
+    "tokenIn": "0xaafb102dd0902f5055cadecd687fb5b71ca82ef0e0285d90afde828ec58ca96b::btc::BTC",
+    "tokenOut": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+    "amountIn": "110",
+    "amountOut": "70157",
+    "extra": {
+     "nextStateSqrtRatioX64": "467987648135738678784",
+     "nextStateLiquidity": 69019566,
+     "nextStateTickCurrent": 64674,
+     "minSqrtPriceHasLiquidity": 4296336659,
+     "maxSqrtPriceHasLiquidity": "79202910266154922620747521253",
+     "swapXToY": true,
+     "fee": 2000,
+     "feeDenominator": 1000000
+    }
+   }
+  ]
+ ],
+ "protocolConfig": {
+  "bluefin": {
+   "globalConfigObjectId": "0x03db251ba509a8d5d8777b6338836082335d93eecbdd09a11e190a1cff51c352",
+   "wrappedRouterPackageId": "0xf4f9cb1af69b44abdcc43f68aad3fcbde27600d5019469f1759b3b200e8ca896"
+  },
+  "flowx_clmm": {
+   "poolRegistryObjectId": "0x27565d24a4cd51127ac90e4074a841bbe356cca7bf5759ddc14a975be1632abc",
+   "versionedObjectId": "0x67624a1533b5aff5d0dfcf5e598684350efd38134d2d245f475524c03a64e656",
+   "wrappedRouterPackageId": "0x1d200e5a0709f84736d1ec06a5e9a961f4fa86f2d43d15e3a0441ae152440ede"
+  }
+ }
+}

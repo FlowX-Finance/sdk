@@ -1,3 +1,4 @@
+import { resolveDeadline } from '../core/utils/getDeadlineTimeMs';
 import {
   normalizeStructTag,
   parseStructTag,
@@ -19,11 +20,11 @@ import {
   MAPPING_PACKAGE_ID,
   MODULE_ROUTER,
 } from './constants';
-import { chunk } from 'lodash';
+import { chunk } from '../core/utils/internal';
 import { AmmPoolManager } from './AmmPoolManager';
 import { AmmPosition } from './entities/AmmPosition';
 import { AmmPool } from './entities/AmmPool';
-import { BN } from 'bn.js';
+import BN from 'bn.js';
 import invariant from 'tiny-invariant';
 
 interface IncreaseLiquidityOptions {
@@ -47,7 +48,7 @@ export class AmmPositionManager extends TxBuilder {
   }
 
   async getUserPositions(owner: string) {
-    const allCoinBalance = await this._client.getAllBalances({
+    const allCoinBalance = await this._adapter.getAllBalances({
       owner: owner,
     });
     const liquidityCoins = allCoinBalance.filter((coin) =>
@@ -101,12 +102,12 @@ export class AmmPositionManager extends TxBuilder {
       coinWithBalance({
         balance: BigInt(position.mintAmounts.amountX.toString()),
         type: position.pool.coinX.coinType,
-        useGasCoin: position.pool.coinX.coinType === SUI_TYPE_ARG,
+        useGasCoin: position.pool.coinX.coinType === normalizeStructTag(SUI_TYPE_ARG),
       })(this._tx),
       coinWithBalance({
         balance: BigInt(position.mintAmounts.amountY.toString()),
         type: position.pool.coinY.coinType,
-        useGasCoin: position.pool.coinY.coinType === SUI_TYPE_ARG,
+        useGasCoin: position.pool.coinY.coinType === normalizeStructTag(SUI_TYPE_ARG),
       })(this._tx),
     ];
 
@@ -126,7 +127,7 @@ export class AmmPositionManager extends TxBuilder {
         this._tx.pure.u64(minimumAmounts.amountX.toString()),
         this._tx.pure.u64(minimumAmounts.amountY.toString()),
         this._tx.pure.address(position.owner),
-        this._tx.pure.u64(deadline || Number.MAX_SAFE_INTEGER),
+        this._tx.pure.u64(resolveDeadline(deadline)),
       ],
     });
   }
@@ -163,7 +164,7 @@ export class AmmPositionManager extends TxBuilder {
         this._tx.pure.u64(minimumAmounts.amountX.toString()),
         this._tx.pure.u64(minimumAmounts.amountY.toString()),
         this._tx.pure.address(position.owner),
-        this._tx.pure.u64(deadline || Number.MAX_SAFE_INTEGER),
+        this._tx.pure.u64(resolveDeadline(deadline)),
       ],
     });
   }

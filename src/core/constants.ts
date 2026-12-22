@@ -44,3 +44,12 @@ export const MAX_OBJECTS_DEV_INSPECT_PER_QUERY = 1000;
 export const DEFAULT_CONCURRENCY = 10;
 
 export const DEFAULT_CACHE_EXPIRATION_TIME_SECONDS = 120;
+
+/** Public Sui fullnode endpoints (gRPC-web capable). JSON-RPC is gone in @mysten/sui v3. */
+export const SUI_FULLNODE_URL: Record<NETWORK, string> = {
+  mainnet: 'https://fullnode.mainnet.sui.io:443',
+  testnet: 'https://fullnode.testnet.sui.io:443',
+};
+
+export const getFullnodeUrl = (network: NETWORK): string =>
+  SUI_FULLNODE_URL[network];

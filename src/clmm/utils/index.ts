@@ -8,3 +8,4 @@ export * from './TickLibrary';
 export * from './TickList';
 export * from './ZapCalculator';
 export * from './closestActiveRange';
+export * from './priceMath';

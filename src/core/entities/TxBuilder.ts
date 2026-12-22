@@ -1,13 +1,4 @@
 import {
-  DynamicFieldInfo,
-  PaginatedObjectsResponse,
-  SuiClient,
-  SuiObjectDataFilter,
-  SuiObjectDataOptions,
-  SuiObjectResponse,
-  getFullnodeUrl,
-} from '@mysten/sui/client';
-import {
   Transaction,
   TransactionArgument,
   TransactionResult,
@@ -18,14 +9,18 @@ import {
   NETWORK,
   STD_PACKAGE_ID,
 } from '../constants';
-import _, { isNil } from 'lodash';
+import { cloneDeep, isNil } from '../utils/internal';
+import { SuiGrpcClient } from '@mysten/sui/grpc';
+import { getFullnodeUrl } from '../constants';
+import { SuiClientAdapter } from './SuiClientAdapter';
+import { IncludeOptions } from '../types/IncludeOption';
 
 export class TxBuilder {
-  static _client: SuiClient;
+  static _client: SuiGrpcClient;
   // public _client: SuiClient;
   public _tx: Transaction;
-  public _coinIn: TransactionArgument;
-  public _sender: string;
+  public _coinIn!: TransactionArgument;
+  public _sender!: string;
 
   constructor(public network: NETWORK) {
     this._tx = new Transaction();
@@ -37,21 +32,47 @@ export class TxBuilder {
     return ins as T;
   }
 
-  static setClient(client: SuiClient) {
+  static setClient(client: SuiGrpcClient) {
     TxBuilder._client = client;
   }
 
-  get _client() {
-    return (
-      TxBuilder._client ?? new SuiClient({ url: getFullnodeUrl(this.network) })
-    );
+  /** Per-instance client (takes precedence over the static one). */
+  private _ownClient?: SuiGrpcClient;
+  private static _defaultClients: Partial<Record<NETWORK, SuiGrpcClient>> = {};
+
+  get _client(): SuiGrpcClient {
+    if (this._ownClient) return this._ownClient;
+    if (TxBuilder._client) return TxBuilder._client;
+    // 2.x created a fresh client on every access; cache one per network.
+    return (TxBuilder._defaultClients[this.network] ??= new SuiGrpcClient({
+      baseUrl: getFullnodeUrl(this.network),
+      network: this.network,
+    }));
+  }
+
+  /**
+   * Use `client` for this instance only (no global side effect, unlike
+   * `suiClient()` / `TxBuilder.setClient()`).
+   */
+  withClient(client: SuiGrpcClient): this {
+    this._ownClient = client;
+    return this;
   }
 
   clone() {
-    return _.cloneDeep(this);
+    // never deep-clone the gRPC client
+    const client = this._ownClient;
+    this._ownClient = undefined;
+    try {
+      const copy = cloneDeep(this);
+      copy._ownClient = client;
+      return copy;
+    } finally {
+      this._ownClient = client;
+    }
   }
 
-  suiClient(client: SuiClient) {
+  suiClient(client: SuiGrpcClient) {
     TxBuilder._client = client;
 
     return this;
@@ -65,6 +86,10 @@ export class TxBuilder {
 
   getTx() {
     return this._tx;
+  }
+
+  get _adapter() {
+    return new SuiClientAdapter(this._client);
   }
 
   coinIn(coinIn: TransactionArgument) {
@@ -126,22 +151,22 @@ export class TxBuilder {
 
   async getFullyOwnedObjects(
     account: string,
-    options?: SuiObjectDataOptions,
-    filter?: SuiObjectDataFilter
+    type?: string,
+    options?: IncludeOptions,
   ) {
     let hasNextPage = false;
-    const data: SuiObjectResponse[] = [];
-    let cursor;
+    const data: any[] = [];
+    let cursor: string | undefined;
     do {
-      const results: PaginatedObjectsResponse =
-        await this._client.getOwnedObjects({
+      const results =
+        await this._adapter.getOwnedObjects({
           owner: account,
           options,
           cursor,
-          filter,
+          type,
         });
 
-      cursor = results.nextCursor;
+      cursor = results.nextCursor ?? undefined;
       hasNextPage = results.hasNextPage;
 
       data.push(...results.data);
@@ -150,7 +175,7 @@ export class TxBuilder {
     return data;
   }
 
-  async getMultipleIds(lpObjectIds: string[]): Promise<SuiObjectResponse[]> {
+  async getMultipleIds(lpObjectIds: string[]) {
     const splitObjectIds: string[][] = [];
     for (let i = 0; i < lpObjectIds.length; i += 50) {
       splitObjectIds.push(lpObjectIds.slice(i, i + 50));
@@ -158,9 +183,8 @@ export class TxBuilder {
 
     const splitContentInfos = await Promise.all(
       splitObjectIds.map((items) =>
-        this._client.multiGetObjects({
+        this._adapter.multiGetObjects({
           ids: items,
-          options: { showContent: true, showType: true },
         })
       )
     );
@@ -169,17 +193,17 @@ export class TxBuilder {
   }
 
   async getFullyDynamicFields(parentId: string) {
-    let cursor,
+    let cursor: string | undefined,
       hasNextPage = false;
 
-    const data: DynamicFieldInfo[] = [];
+    const data: any[] = [];
     do {
-      const result = await this._client.getDynamicFields({
+      const result = await this._adapter.getDynamicFields({
         parentId,
         cursor,
       });
 
-      cursor = result.nextCursor;
+      cursor = result.nextCursor ?? undefined;
       hasNextPage = result.hasNextPage;
       data.push(...result.data);
     } while (hasNextPage);

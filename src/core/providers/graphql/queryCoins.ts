@@ -1,4 +1,4 @@
-import { gql } from 'graphql-request';
+import { gql } from '../GraphqlProvider';
 
 export const queryCoins = gql`
   query QueryCoins(
